@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="my">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Step-by-Step Planner</title>
+    <style>
+        :root { --accent: #00d2ff; --bg: #121212; --card: #1e1e1e; --text: #e0e0e0; --success: #4cd137; --pink: #ff85c0; }
+        body { font-family: 'Segoe UI', sans-serif; background-color: var(--bg); color: var(--text); margin: 0; padding: 15px; }
+        .container { max-width: 450px; margin: auto; }
+        h1 { text-align: center; color: var(--accent); border-bottom: 2px solid var(--accent); padding-bottom: 10px; }
+        
+        .workout-banner { background: linear-gradient(45deg, #1e1e1e, #2c2c2c); border: 2px solid var(--pink); border-radius: 12px; padding: 15px; margin-bottom: 20px; text-align: center; }
+        .workout-title { font-size: 1.2rem; font-weight: bold; color: var(--pink); display: block; }
+        
+        .task-card { background: var(--card); border-radius: 12px; padding: 12px; margin-bottom: 10px; border-left: 4px solid var(--accent); display: flex; align-items: center; }
+        .task-card.completed { border-left-color: var(--success); opacity: 0.6; }
+        
+        input[type="checkbox"] { width: 22px; height: 22px; margin-right: 15px; accent-color: var(--success); }
+        .task-details { flex-grow: 1; }
+        .time-tag { font-size: 0.75rem; color: var(--accent); font-weight: bold; display: block; }
+        .task-name { font-size: 0.95rem; color: #fff; }
+
+        button.save-btn { width: 100%; padding: 15px; background: var(--accent); color: #000; border: none; border-radius: 10px; font-weight: bold; cursor: pointer; margin-top: 15px; }
+        .history-sec { margin-top: 30px; font-size: 0.8rem; }
+        .history-table { width: 100%; border-collapse: collapse; }
+        .history-table td { padding: 8px; border-bottom: 1px solid #333; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>📅 ၂၀၂၆ နေ့စဉ်မှတ်တမ်း</h1>
+
+    <div class="workout-banner" id="workout-display">
+        <span style="font-size: 0.8rem; color: #888;">🏋️ ယနေ့လေ့ကျင့်ခန်း (၃ ကျော့စီ)</span>
+        <span class="workout-title" id="workout-name">တွက်ချက်နေသည်...</span>
+    </div>
+
+    <div id="planner-list"></div>
+
+    <button class="save-btn" onclick="saveProgress()">ဒီနေ့မှတ်တမ်းကို သိမ်းမည် ✨</button>
+
+    <div class="history-sec">
+        <h3 style="color: var(--accent);">📊 ပြီးခဲ့သော ၇ ရက်မှတ်တမ်း</h3>
+        <table class="history-table"><tbody id="history-body"></tbody></table>
+    </div>
+</div>
+
+<script>
+    // လေ့ကျင့်ခန်း စာရင်း (၃ ရက်လုပ် ၁ ရက်နား)
+    const workoutRoutine = [
+        "🍑 ဗိုက်နှင့်အောက်ပိုင်း (Abs & Legs)",
+        "🤳 လက်မောင်း (Arms)",
+        "💪 ရင်အုပ် (Chest)",
+        "😴 အနားယူရက် (Rest Day)"
+    ];
+
+    // အချိန်ဇယား စာရင်း (တစ်ခုချင်းစီ)
+    const dailySchedule = [
+        { time: "06:00 - 06:15", act: "အိပ်ရာထ / မျက်နှာသစ်" },
+        { time: "06:15 - 06:45", act: "စာဖတ်ခြင်း" },
+        { time: "06:45 - 07:15", act: "လမ်းလျှောက် / ကိုယ်လက်လှုပ်ရှား" },
+        { time: "07:15 - 07:45", act: "ရေချိုး / ပြင်ဆင်ခြင်း" },
+        { time: "07:45 - 08:15", act: "မနက်စာစားခြင်း" },
+        { time: "12:00 - 12:30", act: "နေ့လည်စာစားခြင်း" },
+        { time: "12:30 - 13:00", act: "စာဖတ် / ခေတ္တနား" },
+        { time: "17:00 - 18:00", act: "ယနေ့ Workout လုပ်ချိန် (3 Sets)" },
+        { time: "18:00 - 19:00", act: "ရေချိုး / ညစာစား" },
+        { time: "19:00 - 21:00", act: "Study / Skill လေ့လာခြင်း" },
+        { time: "21:00 - 22:30", act: "စာဖတ် / မိသားစုအချိန်" },
+        { time: "22:30 - 22:45", act: "မှတ်တမ်းသွင်း / အိပ်ရာဝင်" }
+    ];
+
+    function init() {
+        // Workout တွက်ခြင်း (ဒီနေ့ကနေ စတွက်မယ်)
+        const startDate = new Date("2025-12-29"); // ဒီနေ့ကို Day 0 (ဗိုက်/အောက်ပိုင်း) အဖြစ်သတ်မှတ်
+        const today = new Date();
+        const diffDays = Math.floor((today - startDate) / (1000 * 60 * 60 * 24));
+        const cycleDay = diffDays % 4;
+        document.getElementById('workout-name').innerText = workoutRoutine[cycleDay >= 0 ? cycleDay : 0];
+
+        // List ထုတ်ခြင်း
+        const list = document.getElementById('planner-list');
+        list.innerHTML = dailySchedule.map((item, index) => `
+            <div class="task-card" id="card-${index}">
+                <input type="checkbox" onchange="document.getElementById('card-${index}').classList.toggle('completed')" id="task-${index}">
+                <div class="task-details">
+                    <span class="time-tag">⏰ ${item.time}</span>
+                    <span class="task-name">${item.act}</span>
+                </div>
+            </div>
+        `).join('');
+        loadHistory();
+    }
+
+    function saveProgress() {
+        const done = dailySchedule.filter((_, i) => document.getElementById(`task-${i}`).checked).length;
+        const todayStr = new Date().toLocaleDateString('en-GB');
+        const logs = JSON.parse(localStorage.getItem('myPlannerLogs')) || [];
+        logs.unshift({ date: todayStr, score: `${done}/${dailySchedule.length}` });
+        localStorage.setItem('myPlannerLogs', JSON.stringify(logs.slice(0, 7)));
+        alert("မှတ်တမ်းတင်ပြီးပါပြီ!");
+        loadHistory();
+    }
+
+    function loadHistory() {
+        const logs = JSON.parse(localStorage.getItem('myPlannerLogs')) || [];
+        document.getElementById('history-body').innerHTML = logs.map(l => `
+            <tr><td>🗓️ ${l.date}</td><td style="text-align:right; color:var(--accent)">${l.score} ပြီးစီး</td></tr>
+        `).join('');
+    }
+
+    init();
+</script>
+</body>
+</html>
